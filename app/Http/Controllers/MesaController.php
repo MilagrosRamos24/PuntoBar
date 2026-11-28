@@ -91,7 +91,7 @@ class MesaController extends Controller
         ],
     ]);
 
-    DB::transaction(function () use ($mesa, $datos) {
+    DB::transaction(function () use ($request, $mesa, $datos) {
         $mesaActual = Mesa::whereKey($mesa->id)
             ->lockForUpdate()
             ->firstOrFail();
@@ -118,26 +118,41 @@ class MesaController extends Controller
                     'Indicá cuántas personas hay en la mesa antes de pasarla a «' . Mesa::ESTADOS[$datos['estado']] . '»: usá «Registrar atención» (mozo) o «Editar» (administrador).',
             ]);
         }
-            if (
-                $datos['estado'] === 'libre' &&
-                $mesaActual->comandaAbierta()->exists()
-                ) {
-                    if (request()->expectsJson() && request()->user()->role === 'admin') {
-                        $abierta = $mesaActual->comandaAbierta()->firstOrFail();
-                        throw new \Illuminate\Http\Exceptions\HttpResponseException(
-                            response()->json([
-                                'codigo' => 'cerrar_comanda',
-                                'message' => '¿Estás seguro de cambiar la mesa a libre? Primero debes cerrar la comanda',
-                                'comanda_id' => $abierta->id,
-                                'url_cerrar' => route('comandas.cerrar', $abierta),
-                            ], 409)
-                        );
-                    }
-                     throw ValidationException::withMessages([
-                        'estado' =>
-                        'Primero debés cerrar la comanda antes de pasar la mesa a libre.',
-                        ]);
-                  }
+        if ($datos['estado'] === 'libre') {
+            $esAdmin = $request->user()->role === 'admin';
+            $comanda = $mesaActual->comandaAbierta()->first();
+
+            if ($comanda) {
+                if ($esAdmin && $request->expectsJson()) {
+                    throw new \Illuminate\Http\Exceptions\HttpResponseException(
+                        response()->json([
+                            'codigo' => 'cerrar_comanda',
+                            'message' => 'Primero debés cerrar la comanda. Al cerrarla, la mesa quedará libre.',
+                            'comanda_id' => $comanda->id,
+                            'url_cerrar' => route('comandas.cerrar', $comanda),
+                        ], 409)
+                    );
+                }
+
+                throw ValidationException::withMessages([
+                    'estado' => 'Primero debés cerrar la comanda antes de pasar la mesa a libre.',
+                ]);
+            }
+
+            if ($esAdmin && $mesaActual->estado !== 'libre' && ! $request->boolean('confirmar_cierre')) {
+                $mensaje = "¿Querés cerrar la mesa {$mesaActual->numero}? La mesa quedará libre y se quitará el mozo asignado.";
+
+                if ($request->expectsJson()) {
+                    throw new \Illuminate\Http\Exceptions\HttpResponseException(
+                        response()->json(['codigo' => 'confirmar_cierre', 'message' => $mensaje], 409)
+                    );
+                }
+
+                throw ValidationException::withMessages([
+                    'estado' => 'Confirmá el cierre desde el botón «Cerrar mesa».',
+                ]);
+            }
+        }
 
         // "reservada" representa Mesa atendida en este proyecto.
         if (in_array($datos['estado'], ['reservada', 'atendida'], true)) {
@@ -159,7 +174,7 @@ class MesaController extends Controller
         }
 
         // Sin comanda abierta, liberar la mesa también termina la atención.
-        if ($datos['estado'] === 'libre' && request()->user()->role === 'admin') {
+        if ($datos['estado'] === 'libre' && $request->user()->role === 'admin') {
             $datos['mozo_id'] = null;
             $datos['cantidad_personas'] = 0;
             $datos['inicio_espera'] = null;

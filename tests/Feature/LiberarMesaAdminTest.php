@@ -95,14 +95,44 @@ class LiberarMesaAdminTest extends TestCase
         $this->assertSame('abierta', $this->comanda->fresh()->estado);
     }
 
-    public function test_mesa_sin_comanda_abierta_se_libera_y_limpia_la_atencion(): void
+    public function test_mesa_en_espera_sin_comanda_pide_confirmacion_y_limpia_la_atencion(): void
     {
         $this->comanda->update(['estado' => 'cerrada', 'cerrada_en' => now()]);
-        $this->putJson(route('mesas.estado', $this->mesa), ['estado' => 'libre'])->assertOk();
+        $this->mesa->update([
+            'estado' => 'ocupada',
+            'inicio_espera' => now(),
+            'ultimo_pedido_en' => now(),
+        ]);
+        $this->get(route('mesas'))->assertOk()->assertSee('Cerrar mesa');
+
+        $this->putJson(route('mesas.estado', $this->mesa), ['estado' => 'libre'])
+            ->assertConflict()->assertJsonPath('codigo', 'confirmar_cierre');
+        $this->assertSame('ocupada', $this->mesa->fresh()->estado);
+        $this->assertNotNull($this->mesa->fresh()->mozo_id);
+
+        $this->putJson(route('mesas.estado', $this->mesa), [
+            'estado' => 'libre',
+            'confirmar_cierre' => true,
+        ])->assertOk();
+
         $mesa = $this->mesa->fresh();
         $this->assertSame('libre', $mesa->estado);
         $this->assertNull($mesa->mozo_id);
         $this->assertSame(0, $mesa->cantidad_personas);
+        $this->assertNull($mesa->inicio_espera);
+        $this->assertNull($mesa->ultimo_pedido_en);
+        $this->assertSame('cerrada', $this->comanda->fresh()->estado);
+    }
+
+    public function test_confirmar_cierre_de_mesa_no_permite_saltar_una_comanda_abierta(): void
+    {
+        $this->putJson(route('mesas.estado', $this->mesa), [
+            'estado' => 'libre',
+            'confirmar_cierre' => true,
+        ])->assertConflict()->assertJsonPath('codigo', 'cerrar_comanda');
+
+        $this->assertSame('reservada', $this->mesa->fresh()->estado);
+        $this->assertSame('abierta', $this->comanda->fresh()->estado);
     }
 
     public function test_comanda_vacia_no_libera_la_mesa_si_el_cierre_es_rechazado(): void

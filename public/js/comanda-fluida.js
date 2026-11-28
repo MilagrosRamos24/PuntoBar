@@ -59,7 +59,7 @@
         const foco = document.activeElement;
         const focoId = foco?.id;
         const esAgregar = form.classList.contains('comanda-agregar');
-        const controles = [...modal.querySelectorAll('button[type="submit"], input:not([type="hidden"]), select')];
+        const controles = [...modal.querySelectorAll('button[type="submit"], input:not([type="hidden"]), select, [data-abrir-selector]')];
         const anteriores = controles.map(control => control.disabled);
         const boton = evento.submitter;
         const textoBoton = boton?.innerHTML;
@@ -94,11 +94,13 @@
             // El stock también cambia en los selectores de otras comandas abiertas.
             const opciones = region.querySelector('select[name="producto_id"]');
             if (opciones) {
+                const htmlOpciones = opciones.innerHTML;
                 document.querySelectorAll('.modal-comanda select[name="producto_id"]').forEach(select => {
                     const valor = select.value;
-                    if (select !== opciones) select.innerHTML = opciones.innerHTML;
+                    if (select !== opciones) select.innerHTML = htmlOpciones;
                     const opcion = [...select.options].find(item => item.value === valor && !item.disabled);
                     select.value = opcion ? valor : '';
+                    select.dispatchEvent(new Event('pb:productos-actualizados', { bubbles: true }));
                 });
             }
             avisar(modal, datos.mensaje || 'Cambios guardados.');
@@ -114,7 +116,7 @@
             if (boton?.isConnected) boton.innerHTML = textoBoton;
             if (modal.classList.contains('activo') && (document.activeElement === foco || document.activeElement === document.body)) {
                 const destino = actualizado
-                    ? (esAgregar ? region.querySelector('[name="producto_id"]') : focoId ? document.getElementById(focoId) : null)
+                    ? (esAgregar ? region.querySelector('[data-abrir-selector], [name="producto_id"]:not([hidden])') : focoId ? document.getElementById(focoId) : null)
                     : foco;
                 (destino?.isConnected ? destino : modal.querySelector('[data-cerrar-modal]'))?.focus();
             }

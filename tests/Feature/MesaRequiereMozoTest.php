@@ -161,20 +161,22 @@ class MesaRequiereMozoTest extends TestCase
         $this->assertDatabaseHas('mesas', ['id' => $mesa->id, 'estado' => 'ocupada', 'mozo_id' => $mozo->id]);
     }
 
-    public function test_editar_permite_liberar_la_mesa_y_sacarle_el_mozo(): void
+    public function test_editar_permite_liberar_la_mesa_y_sacarle_el_mozo_al_confirmar(): void
     {
         $mozo = $this->usuario('mozo');
         $mesa = $this->mesa(['estado' => 'ocupada', 'mozo_id' => $mozo->id, 'cantidad_personas' => 2]);
+        $datos = $this->formulario($mesa, ['estado' => 'libre', 'cantidad_personas' => 0]);
 
-        $this->actingAs($this->usuario())
-            ->put('/admin/mesas/'.$mesa->id, $this->formulario($mesa, [
-                'estado'            => 'libre',
-                'mozo_id'           => null,
-                'cantidad_personas' => 0,
-            ]))
+        $this->actingAs($this->usuario());
+        $this->put(route('admin.mesas.update', $mesa), $datos)->assertSessionHasErrors('estado');
+        $this->assertSame('ocupada', $mesa->fresh()->estado);
+
+        $this->put(route('admin.mesas.update', $mesa), $datos + ['confirmar_cierre' => true])
             ->assertSessionHasNoErrors();
 
-        $this->assertDatabaseHas('mesas', ['id' => $mesa->id, 'estado' => 'libre', 'mozo_id' => null]);
+        $this->assertDatabaseHas('mesas', [
+            'id' => $mesa->id, 'estado' => 'libre', 'mozo_id' => null, 'cantidad_personas' => 0,
+        ]);
     }
 
     // ---------- Falta la cantidad de personas ----------

@@ -15,7 +15,7 @@
 
     document.addEventListener('submit', async evento => {
         const form = evento.target;
-        if (!(form instanceof HTMLFormElement) || !form.matches('.estado-form')) return;
+        if (!(form instanceof HTMLFormElement) || !form.matches('.estado-form, .cierre-mesa-form')) return;
         const mesa = form.closest('.mesa');
         if (!mesa || evento.defaultPrevented) return;
         evento.preventDefault();
@@ -35,38 +35,41 @@
         }
         aviso.textContent = 'Guardando…';
         try {
-            let respuesta = await fetch(form.action, {
-                method: 'POST', body, credentials: 'same-origin', redirect: 'error',
+            const enviar = (url, datosFormulario) => fetch(url, {
+                method: 'POST', body: datosFormulario, credentials: 'same-origin', redirect: 'error',
                 headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
             });
-            let datos = await respuesta.json().catch(() => ({}));
-            if (respuesta.status === 409 && datos.codigo === 'cerrar_comanda') {
+            async function confirmar(titulo, mensaje, textoAceptar) {
                 aviso.textContent = '';
-                const mensaje = '¿Estás seguro de cambiar la mesa a libre? Primero debes cerrar la comanda';
                 const acepto = typeof window.confirmar === 'function'
-                    ? await window.confirmar({
-                        titulo: 'Cerrar comanda para liberar la mesa',
-                        mensaje,
-                        textoAceptar: 'Cerrar comanda',
-                        textoCancelar: 'Cancelar',
-                    })
+                    ? await window.confirmar({ titulo, mensaje, textoAceptar, textoCancelar: 'Cancelar' })
                     : window.confirm(mensaje);
                 if (!acepto) {
                     const selector = form.querySelector('select[name="estado"]');
                     const anterior = selector && [...selector.options].find(opcion => opcion.defaultSelected);
                     if (anterior) selector.value = anterior.value;
                     aviso.remove();
-                    return;
                 }
+                return acepto;
+            }
+
+            let respuesta = await enviar(form.action, body);
+            let datos = await respuesta.json().catch(() => ({}));
+            if (respuesta.status === 409 && datos.codigo === 'confirmar_cierre') {
+                if (!await confirmar('Cerrar mesa', datos.message, 'Cerrar mesa')) return;
+                body.set('confirmar_cierre', '1');
+                aviso.textContent = 'Cerrando mesa…';
+                respuesta = await enviar(form.action, body);
+                datos = await respuesta.json().catch(() => ({}));
+            }
+            if (respuesta.status === 409 && datos.codigo === 'cerrar_comanda') {
+                if (!await confirmar('Cerrar comanda para liberar la mesa', datos.message, 'Cerrar comanda')) return;
                 const urlCerrar = new URL(datos.url_cerrar, location.href);
                 if (urlCerrar.origin !== location.origin) throw new Error('Dirección inválida');
                 const cierre = new FormData();
                 cierre.set('_token', body.get('_token') || '');
                 aviso.textContent = 'Cerrando comanda…';
-                respuesta = await fetch(urlCerrar.href, {
-                    method: 'POST', body: cierre, credentials: 'same-origin', redirect: 'error',
-                    headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-                });
+                respuesta = await enviar(urlCerrar.href, cierre);
                 datos = await respuesta.json().catch(() => ({}));
             }
             if (!respuesta.ok) {

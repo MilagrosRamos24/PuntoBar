@@ -165,8 +165,30 @@
 
     window.PuntoBarAdmin = { enviar };
     // En burbujeo: respeta validaciones y confirmaciones que ya frenaron el formulario.
-    document.addEventListener('submit', evento => {
-        if (!evento.defaultPrevented && enviar(evento.target, evento.submitter)) evento.preventDefault();
+    document.addEventListener('submit', async evento => {
+        const form = evento.target;
+        if (evento.defaultPrevented || !(form instanceof HTMLFormElement)) return;
+        const numeroMesa = form.dataset.confirmarCierreMesa;
+        if (numeroMesa && form.elements.estado.value === 'libre' &&
+            !(form.elements.mozo_id.value && Number(form.elements.cantidad_personas.value) >= 1)) {
+            evento.preventDefault();
+            const mensaje = `¿Querés cerrar la mesa ${numeroMesa}? La mesa quedará libre y se quitará el mozo asignado.`;
+            const acepto = typeof window.confirmar === 'function'
+                ? await window.confirmar({ titulo: 'Cerrar mesa', mensaje, textoAceptar: 'Cerrar mesa', textoCancelar: 'Cancelar' })
+                : window.confirm(mensaje);
+            if (!acepto || !form.isConnected) return;
+
+            const confirmacion = form.elements.confirmar_cierre;
+            confirmacion.value = '1';
+            if (enviar(form, evento.submitter)) {
+                confirmacion.value = '0';
+            } else {
+                form.submit();
+            }
+            return;
+        }
+
+        if (enviar(form, evento.submitter)) evento.preventDefault();
     });
     document.addEventListener('click', evento => {
         const enlace = evento.target.closest('a[href]');

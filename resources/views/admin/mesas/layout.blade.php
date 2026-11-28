@@ -19,6 +19,6 @@
     @yield('content')
 </main>
 <x-dialogo />
-<script src="{{ asset('js/admin-fluida.js') }}?v=20261112" defer></script>
+<script src="{{ asset('js/admin-fluida.js') }}?v=20261128" defer></script>
 </body>
 </html>

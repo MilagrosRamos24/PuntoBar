@@ -1,0 +1,66 @@
+.pb-selector-productos {
+    position: relative;
+    min-width: 0;
+    color: #f1e9df;
+    color-scheme: dark;
+}
+
+.pb-selector-productos [hidden],
+[data-selector-productos] select[hidden] {
+    display: none !important;
+}
+
+.pb-selector-productos .pb-selector-boton,
+.pb-selector-productos input[type="search"],
+.pb-selector-resultados button {
+    width: 100%;
+    border: 1px solid #69503c;
+    border-radius: 7px;
+    padding: 8px 10px;
+    color: inherit;
+    background: #17130f;
+    font: inherit;
+    text-align: left;
+}
+
+.pb-selector-productos .pb-selector-boton {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+}
+
+.pb-selector-productos .pb-selector-boton::after {
+    content: "▾";
+    color: #efa463;
+}
+
+.pb-selector-panel {
+    position: absolute;
+    z-index: 5;
+    inset-inline: 0;
+    bottom: calc(100% + 4px);
+    min-width: min(230px, 65vw);
+    padding: 8px;
+    border: 1px solid #80634e;
+    border-radius: 8px;
+    background: #211a14;
+    box-shadow: 0 8px 24px #0008;
+}
+
+.pb-selector-resultados {
+    display: grid;
+    gap: 4px;
+    max-height: 165px;
+    overflow: auto;
+    margin-top: 6px;
+}
+
+.pb-selector-resultados button:not(:disabled) { cursor: pointer; }
+.pb-selector-resultados button:not(:disabled):hover,
+.pb-selector-resultados button[aria-pressed="true"] {
+    border-color: #efa463;
+    background: #38281d;
+}
+.pb-selector-resultados button:disabled { opacity: .65; }
+.pb-selector-vacio { margin: 8px 0 0; }

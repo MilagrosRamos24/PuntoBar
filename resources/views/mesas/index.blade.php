@@ -1455,6 +1455,7 @@
 }
     </style>
 
+<link rel="stylesheet" href="{{ asset('css/selector-productos.css') }}?v=1">
 </head>
 
 <body>
@@ -1827,6 +1828,15 @@
 
                      @if ($esAdmin)
                         <div class="mesa-acciones">
+                            @if ($mesa->estado !== 'libre' || $comanda)
+                                <form class="cierre-mesa-form" action="{{ route('mesas.estado', $mesa) }}" method="POST">
+                                    @csrf
+                                    @method('PUT')
+                                    <input type="hidden" name="estado" value="libre">
+                                    <button type="submit" class="btn-mesa">Cerrar mesa</button>
+                                </form>
+                            @endif
+
                             <a
                                 href="{{ route('admin.mesas.show', $mesa) }}"
                                 class="btn-mesa"
@@ -2514,9 +2524,10 @@ document.addEventListener('DOMContentLoaded', function () {
     window.addEventListener('online', sincronizar);
 })();
 </script>
-<script src="{{ asset('js/comanda-fluida.js') }}?v=20261111" defer></script>
+<script src="{{ asset('js/selector-productos.js') }}?v=1" defer></script>
+<script src="{{ asset('js/comanda-fluida.js') }}?v=20261128-2" defer></script>
 @if($esAdmin)
-<script src="{{ asset('js/mesas-admin-fluida.js') }}?v=20261112" defer></script>
+<script src="{{ asset('js/mesas-admin-fluida.js') }}?v=20261128" defer></script>
 @endif
 </body>
 

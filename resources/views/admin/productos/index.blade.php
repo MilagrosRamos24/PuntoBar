@@ -29,7 +29,7 @@
 
     <link rel="stylesheet" href="{{ asset('css/productos.css') }}">
 
-    <div class="pp">
+    <div class="pp" data-buscador-productos>
 
 
         <div class="pp-toolbar">
@@ -54,6 +54,11 @@
                     Nuevo producto
                 </button>
             </div>
+        </div>
+
+        <div class="pp-field">
+            <label for="buscar-producto-admin">Buscar por nombre</label>
+            <input id="buscar-producto-admin" class="pp-input" type="search" data-buscar-producto autocomplete="off">
         </div>
 
         <div class="pp-card">
@@ -88,7 +93,7 @@
                                     'masiva'    => (bool) $producto->permite_actualizacion_masiva,
                                 ];
                             @endphp
-                            <tr @class(['is-inactive' => ! $activo])>
+                            <tr data-nombre-producto="{{ $producto->nombre }}" @class(['is-inactive' => ! $activo])>
                                 <td>
                                     <span class="pp-name">
                                         {{ $producto->nombre }}
@@ -138,6 +143,9 @@
                         @empty
                             <tr><td colspan="6" class="pp-empty">No hay productos en esta categoría.</td></tr>
                         @endforelse
+                        <tr data-sin-coincidencias hidden>
+                            <td colspan="6" class="pp-empty">No hay productos que coincidan con la búsqueda.</td>
+                        </tr>
                     </tbody>
                 </table>
             </div>
@@ -401,6 +409,7 @@
 @endsection
 
 @push('scripts')
+    <script src="{{ asset('js/buscar-productos.js') }}?v=1" defer></script>
     <script src="{{ asset('js/productos.js') }}?v=20261112" defer></script>
     <script src="{{ asset('js/productos-masiva.js') }}?v=20261112" defer></script>
 @endpush

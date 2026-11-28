@@ -62,6 +62,7 @@
         method="POST"
         action="{{ route('comandas.productos.store', $comanda) }}"
         class="comanda-agregar"
+        data-selector-productos
     >
         @csrf
 
@@ -84,6 +85,7 @@
                     @endphp
                     <option
                     value="{{ $producto->id }}"
+                    data-nombre-producto="{{ $producto->nombre }}"
                     @disabled($sinStock)
                     @selected(
                             ! $sinStock
