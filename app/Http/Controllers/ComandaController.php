@@ -21,6 +21,8 @@ class ComandaController extends Controller
      */
     public function store(Request $request, Mesa $mesa): RedirectResponse
     {
+        // VerificarMesaActiva ya bloqueó la fila. Leer el estado después de ese bloqueo.
+        $mesa->refresh();
         $usuario = $request->user();
 
         $esAdministrador = $usuario->role === 'admin';

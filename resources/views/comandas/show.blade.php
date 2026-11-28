@@ -9,6 +9,7 @@
 @endif
 
 @section('content')
+<link rel="stylesheet" href="{{ asset('css/selector-productos.css') }}?v=1">
 <style>
     .comanda { display: grid; gap: 16px; }
     .comanda .pb-icono { flex-shrink: 0; display: block; }
@@ -158,7 +159,7 @@
             @if ($productos->isEmpty())
                 <p class="vacio">No hay productos activos en el catálogo.</p>
             @else
-                <form method="POST" action="{{ route('comandas.productos.store', $comanda) }}" class="agregar">
+                <form method="POST" action="{{ route('comandas.productos.store', $comanda) }}" class="agregar" data-selector-productos>
                     @csrf
                     <div>
                         <label for="producto_id">Producto</label>
@@ -167,8 +168,10 @@
                             @foreach ($productos as $categoria => $lista)
                                 <optgroup label="{{ \App\Models\Producto::CATEGORIAS[$categoria] ?? ucfirst($categoria) }}">
                                     @foreach ($lista as $producto)
-                                        <option value="{{ $producto->id }}" @selected(old('producto_id') == $producto->id)>
-                                            {{ $producto->nombre }} · {{ $pesos($producto->precio) }}
+                                        @php($sinStock = $producto->llevaStock() && (int) $producto->stock <= 0)
+                                        <option value="{{ $producto->id }}" data-nombre-producto="{{ $producto->nombre }}"
+                                            @disabled($sinStock) @selected(! $sinStock && old('producto_id') == $producto->id)>
+                                            {{ $producto->nombre }} · {{ $pesos($producto->precio) }}{{ $sinStock ? ' - Sin stock' : '' }}
                                         </option>
                                     @endforeach
                                 </optgroup>
@@ -234,3 +237,7 @@
 
 </div>
 @endsection
+
+@push('scripts')
+    <script src="{{ asset('js/selector-productos.js') }}?v=1" defer></script>
+@endpush

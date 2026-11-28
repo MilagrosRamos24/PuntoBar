@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Mesa;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -118,46 +119,47 @@ if (
 
     public function update(Request $request, Mesa $mesa)
     {
-    $datos = $this->datos($request, $mesa);
+        return DB::transaction(function () use ($request, $mesa) {
+            $mesa = Mesa::whereKey($mesa->id)->lockForUpdate()->firstOrFail();
+            $datos = $this->datos($request, $mesa);
 
-    // Con una comanda abierta, el estado y el encargado
-    // se administran mediante el flujo de atención.
-    if ($mesa->comandaAbierta()->exists()) {
-        $cambiaEstado = $datos['estado'] !== $mesa->estado;
+            if ($mesa->comandaAbierta()->exists()) {
+                $cambiaEstado = $datos['estado'] !== $mesa->estado;
+                $cambiaMozo = (int) $datos['mozo_id'] !== (int) $mesa->mozo_id;
 
-        $cambiaMozo = (int) ($datos['mozo_id'] ?? 0)
-            !== (int) ($mesa->mozo_id ?? 0);
+                if ($cambiaEstado || $cambiaMozo) {
+                    return back()->withErrors([
+                        'estado' => 'La mesa tiene una comanda abierta. Cerrala desde el tablero de mesas antes de cambiar su estado o encargado.',
+                    ])->withInput();
+                }
 
-        if ($cambiaEstado || $cambiaMozo) {
-            return back()
-                ->withErrors([
-                    'estado' => 'La mesa tiene una comanda abierta. '
-                        .'No se puede cambiar su estado o encargado desde este formulario.',
-                ])
-                ->withInput();
-        }
+                $datos['inicio_espera'] = $mesa->inicio_espera;
+            } else {
+                if ($mesa->estado !== 'libre' && $datos['estado'] === 'libre') {
+                    if (! $request->boolean('confirmar_cierre')) {
+                        throw ValidationException::withMessages([
+                            'estado' => 'Confirmá el cierre de la mesa para guardar el cambio.',
+                        ]);
+                    }
 
-        // Editar otros datos no modifica la espera.
-        $datos['inicio_espera'] = $mesa->inicio_espera;
-    } else {
-        $datos['inicio_espera'] = match ($datos['estado']) {
-            // Si ya estaba esperando, conservar el inicio.
-            'ocupada' => $mesa->inicio_espera ?? now(),
+                    $datos['mozo_id'] = null;
+                    $datos['cantidad_personas'] = 0;
+                }
 
-            // Una alerta conserva el tiempo registrado.
-            'pendiente_de_cierre' => $mesa->inicio_espera,
+                $datos['inicio_espera'] = match ($datos['estado']) {
+                    'ocupada' => $mesa->inicio_espera ?? now(),
+                    'pendiente_de_cierre' => $mesa->inicio_espera,
+                    default => null,
+                };
+            }
 
-            // Libre o atendida: no hay espera del primer pedido.
-            default => null,
-        };
+            $mesa->update($datos);
+
+            return redirect()
+                ->route('admin.mesas.show', $mesa)
+                ->with('success', 'Mesa actualizada correctamente.');
+        });
     }
-
-    $mesa->update($datos);
-
-    return redirect()
-        ->route('admin.mesas.show', $mesa)
-        ->with('success', 'Mesa actualizada correctamente.');
-        }
 
     public function cambiarActividad(Mesa $mesa)
     {
